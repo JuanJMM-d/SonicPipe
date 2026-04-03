@@ -7,6 +7,7 @@ class MediaListTile extends StatelessWidget {
   final String? imageUrl;
   final Widget? trailing; // Permite inyectar íconos personalizados a la derecha
   final VoidCallback? onTap;
+  final bool isOffline;
 
   const MediaListTile({
     super.key,
@@ -15,6 +16,7 @@ class MediaListTile extends StatelessWidget {
     this.imageUrl,
     this.trailing,
     this.onTap,
+    this.isOffline = false,
   });
 
   @override
@@ -79,7 +81,9 @@ class MediaListTile extends StatelessWidget {
                   ],
                 ),
               ),
-
+              if (isOffline)
+                const Icon(Icons.download_done, color: Colors.green, size: 16),
+              const SizedBox(width: 8),
               // 3. WIDGET DE LA DERECHA (Flexible)
               if (trailing != null) ...[
                 const SizedBox(width: 8),

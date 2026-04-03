@@ -3,6 +3,19 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+// -----------------------------------------------------------------------------
+// Basado en <xs:complexType name="Error"> del XSD 1.16.1
+// -----------------------------------------------------------------------------
+class SubsonicException implements Exception {
+  final int code;
+  final String message;
+
+  SubsonicException(this.code, this.message);
+
+  @override
+  String toString() => 'Subsonic API Error [$code]: $message';
+}
+
 class SubsonicClient {
   final String baseUrl;
   final String username;
@@ -14,8 +27,8 @@ class SubsonicClient {
     required this.baseUrl,
     required this.username,
     required this.password,
-    this.version = '1.16.1', // Equivalente a la versión que usa Feishin (ellos usan 1.13.0, Navidrome soporta 1.16.1)
-    this.clientName = 'SonicPipe', // Aquí tu app se identifica ante el servidor
+    this.version = '1.16.1', // Versión exacta del XSD
+    this.clientName = 'SonicPipe',
   });
 
   String _generateSalt() {
@@ -31,7 +44,6 @@ class SubsonicClient {
     return md5.convert(bytes).toString();
   }
 
-  /// Equivalente al `authParams` de Feishin
   Map<String, String> _getAuthParams() {
     final salt = _generateSalt();
     final token = _generateToken(salt);
@@ -41,12 +53,10 @@ class SubsonicClient {
       's': salt,
       'v': version,
       'c': clientName,
-      'f': 'json', // Siempre pedimos JSON
+      'f': 'json',
     };
   }
 
-  /// Replica el `qs.stringify(params, { arrayFormat: 'repeat' })` de Feishin
-  /// Esto es CRÍTICO para que Navidrome entienda listas de IDs (ej: id=1&id=2&id=3)
   String _buildQueryString(Map<String, dynamic> params) {
     final List<String> queryParts = [];
     params.forEach((key, value) {
@@ -61,7 +71,6 @@ class SubsonicClient {
     return queryParts.join('&');
   }
 
-  /// Construye la URL completa. Expuesto para las portadas (CoverArt) y Streaming.
   String buildUrl(String endpoint, [Map<String, dynamic>? queryParams]) {
     final cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
     final allParams = {
@@ -73,13 +82,12 @@ class SubsonicClient {
     return '$cleanBaseUrl/rest/$endpoint.view?$queryString';
   }
 
-  /// El Motor Central de Peticiones (Equivalente al `api` dentro del `initClient` de Feishin)
   Future<Map<String, dynamic>> _request(
       String endpoint, {
         Map<String, dynamic>? queryParams,
         Map<String, dynamic>? body,
         bool isPost = false,
-        bool silent = false, // Replica el flag 'silent' de Feishin para no lanzar excepciones crudas
+        bool silent = false,
       }) async {
     final cleanBaseUrl = baseUrl.endsWith('/') ? baseUrl.substring(0, baseUrl.length - 1) : baseUrl;
     final allParams = {
@@ -91,7 +99,6 @@ class SubsonicClient {
 
     try {
       if (isPost) {
-        // Feishin soporta OS_FORM_POST para seguridad. Lo aplicamos aquí.
         final url = Uri.parse('$cleanBaseUrl/rest/$endpoint.view');
         response = await http.post(
           url,
@@ -99,7 +106,6 @@ class SubsonicClient {
           body: _buildQueryString(allParams),
         );
       } else {
-        // GET estándar de Subsonic
         final url = Uri.parse('$cleanBaseUrl/rest/$endpoint.view?${_buildQueryString(allParams)}');
         response = await http.get(url);
       }
@@ -108,26 +114,26 @@ class SubsonicClient {
         final jsonResponse = json.decode(response.body);
         final subsonicResponse = jsonResponse['subsonic-response'];
 
+        // Basado en <xs:simpleType name="ResponseStatus">
         if (subsonicResponse['status'] == 'ok') {
           return subsonicResponse;
         } else {
-          // Si es silent, devolvemos el error amablemente. Si no, lanzamos excepción.
           if (silent) {
             return subsonicResponse;
           }
+          // Extraemos el error estructurado según el XSD
           final error = subsonicResponse['error'];
-          throw Exception('API Error [${error['code']}]: ${error['message']}');
+          throw SubsonicException(error['code'], error['message']);
         }
       } else {
         throw Exception('HTTP Error: ${response.statusCode}');
       }
     } catch (e) {
-      if (silent) return {'status': 'failed', 'error': e.toString()};
-      throw Exception('Network Request Failed: $e');
+      if (silent) return {'status': 'failed', 'error': {'code': -1, 'message': e.toString()}};
+      // Relanzamos la excepción limpia
+      rethrow;
     }
   }
-
-  // --- MÉTODOS PÚBLICOS EXPORTADOS ---
 
   Future<Map<String, dynamic>> get(String endpoint, [Map<String, dynamic>? queryParams]) {
     return _request(endpoint, queryParams: queryParams, isPost: false);

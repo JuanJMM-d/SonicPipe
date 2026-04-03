@@ -22,7 +22,6 @@ class NavidromeApi {
     // Usamos el factory de Song para mapear los datos
     return songsJson.map((json) => Song.fromJson(json, _subsonicClient)).toList();
   }
-  // lib/data/datasources/remote/navidrome_api.dart
 
   /// Obtiene los álbumes más recientes (NEWLY ADDED RELEASES)
   Future<List<Album>> getRecentlyAddedAlbums({int size = 20}) async {
@@ -32,7 +31,12 @@ class NavidromeApi {
     });
     final albums = response['albumList2']?['album'];
     if (albums == null) return [];
-    return (albums as List).map((json) => Album.fromJson(json, _subsonicClient)).toList();
+
+    if (albums is List) {
+      return albums.map((json) => Album.fromJson(json, _subsonicClient)).toList();
+    } else {
+      return [Album.fromJson(albums, _subsonicClient)];
+    }
   }
 
   /// Obtiene las canciones favoritas (FAVORITES)
@@ -40,14 +44,26 @@ class NavidromeApi {
     final response = await _subsonicClient.get('getStarred', {});
     final songs = response['starred']?['song'];
     if (songs == null) return [];
-    return (songs as List).map((json) => Song.fromJson(json, _subsonicClient)).toList();
+
+    if (songs is List) {
+      return songs.map((json) => Song.fromJson(json, _subsonicClient)).toList();
+    } else {
+      return [Song.fromJson(songs, _subsonicClient)];
+    }
   }
 
-  /// Obtiene las Playlists del usuario
-  Future<List<Map<String, dynamic>>> getPlaylists() async {
+  /// Obtiene las Playlists del usuario (AHORA TIPADO CON EL MODELO PLAYLIST)
+  Future<List<Playlist>> getPlaylists() async {
     final response = await _subsonicClient.get('getPlaylists', {});
     final playlists = response['playlists']?['playlist'];
-    return playlists != null ? List<Map<String, dynamic>>.from(playlists) : [];
+    if (playlists == null) return [];
+
+    // Protección contra respuestas de 1 solo elemento de la API de Subsonic
+    if (playlists is List) {
+      return playlists.map((json) => Playlist.fromJson(json, _subsonicClient)).toList();
+    } else {
+      return [Playlist.fromJson(playlists, _subsonicClient)];
+    }
   }
 
   /// Expone la capacidad de generar URLs de carátulas para IDs genéricos

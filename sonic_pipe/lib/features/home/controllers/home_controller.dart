@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-// Importamos la arquitectura definitiva que porteamos
 import '../../../data/datasources/remote/subsonic_client.dart';
 import '../../../data/datasources/remote/navidrome_api.dart';
 import '../../../data/datasources/remote/navidrome_native_client.dart';
@@ -13,7 +12,7 @@ class HomeController extends ChangeNotifier {
 
   // Listas de datos fuertemente tipadas
   List<Song> allSongs = [];
-  List<Song> playlistSongs = [];
+  List<Playlist> userPlaylists = []; // <--- Ahora usa el modelo Playlist
   List<Song> madeForYou = [];
   List<Song> newlyAdded = [];
   List<Song> mostPlayed = [];
@@ -22,7 +21,6 @@ class HomeController extends ChangeNotifier {
   List<Song> recentlyReleased = [];
   List<Song> discover = [];
 
-  // La instancia de nuestra API porteada
   late final NavidromeApi _api;
 
   HomeController() {
@@ -46,7 +44,6 @@ class HomeController extends ChangeNotifier {
       password: pass,
     );
 
-    // Ahora NavidromeApi recibe ambos clientes y el error desaparece
     _api = NavidromeApi(subClient, nativeClient);
 
     fetchData();
@@ -58,39 +55,26 @@ class HomeController extends ChangeNotifier {
       errorMessage = null;
       notifyListeners();
 
-      // Ejecutamos peticiones paralelas para llenar cada sección con datos reales
-      // según la lógica de Feishin y el protocolo Subsonic
       final results = await Future.wait([
-        _api.getRandomSongs(size: 20),           // Para DISCOVER
-        _api.getRecentlyAddedAlbums(size: 15),   // Para NEWLY ADDED
-        _api.getStarredSongs(size: 10),          // Para FAVORITES (Sección inferior)
-        _api.getPlaylists(),                     // Para PLAYLISTS (Grid superior)
-        // Agregamos peticiones para las secciones faltantes
-        _api.getAlbumListBy('frequent', 15),     // Para MOST PLAYED
-        _api.getAlbumListBy('recent', 15),       // Para RECENTLY PLAYED
+        _api.getRandomSongs(size: 20),
+        _api.getRecentlyAddedAlbums(size: 15),
+        _api.getStarredSongs(size: 10),
+        _api.getPlaylists(),                     // Ahora devuelve List<Playlist>
+        _api.getAlbumListBy('frequent', 15),
+        _api.getAlbumListBy('recent', 15),
       ]);
 
-      // 1. Discover (Mezcla aleatoria)
       discover = results[0] as List<Song>;
 
-      // 2. Newly Added (Álbumes recientes convertidos a items de lista)
       final recentAlbums = results[1] as List<Album>;
       newlyAdded = _mapAlbumsToSongs(recentAlbums);
 
-      // 3. Favorites (Canciones con estrella)
       allSongs = results[2] as List<Song>;
 
-      // 4. Playlists (Grid superior)
-      final rawPlaylists = results[3] as List<Map<String, dynamic>>;
-      playlistSongs = rawPlaylists.take(5).map((p) => Song(
-        id: p['id'],
-        title: p['name'],
-        duration: 0,
-        streamUrl: '',
-        coverUrl: _api.buildCoverUrl(p['coverArt']), // Ya no dará error
-      )).toList();
+      // Asignación directa y tipada de las playlists (tomamos las primeras 5)
+      final allPlaylists = results[3] as List<Playlist>;
+      userPlaylists = allPlaylists.take(7).toList();
 
-      // 5. Most Played y Recently Played
       mostPlayed = _mapAlbumsToSongs(results[4] as List<Album>);
       recentlyPlayed = _mapAlbumsToSongs(results[5] as List<Album>);
 
@@ -102,7 +86,6 @@ class HomeController extends ChangeNotifier {
     }
   }
 
-  // Helper para convertir álbumes en objetos Song para tu UI actual
   List<Song> _mapAlbumsToSongs(List<Album> albums) {
     return albums.map((a) => Song(
       id: a.id,
