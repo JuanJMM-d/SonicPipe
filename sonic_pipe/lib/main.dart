@@ -1,16 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:flutter_displaymode/flutter_displaymode.dart';
 
-// Theme
 import 'core/theme/theme_notifier.dart';
+import 'features/home/views/home_page.dart';
+import 'features/playlists/views/playlists_page.dart';
+import 'features/albums/views/albums_page.dart';
+import 'features/settings/views/settings_page.dart';
 
-// Paginas
-import 'presentation/pages/home_page.dart';
-import 'presentation/pages/playlists_page.dart';
-import 'presentation/pages/albums_page.dart';
-import 'presentation/pages/settings_page.dart';
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  
+  // Aumentamos el caché para que el scroll hacia atrás sea instantáneo
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 150 * 1024 * 1024; // 150MB
+  PaintingBinding.instance.imageCache.maximumSize = 500;
 
-void main() {
+  try {
+    await FlutterDisplayMode.setHighRefreshRate();
+  } catch (e) {
+    debugPrint("High refresh rate not supported: $e");
+  }
+
   runApp(
     ChangeNotifierProvider(
       create: (_) => ThemeNotifier(),
@@ -45,11 +55,9 @@ class NavigationState extends StatefulWidget {
 
 class _NavigationState extends State<NavigationState> {
   int currentPageIndex = 0;
-
   final List<Widget> pages = const [
     HomePage(),
     PlaylistsPage(),
-    AlbumsPage(),
     SettingsPage(),
   ];
 
@@ -65,26 +73,10 @@ class _NavigationState extends State<NavigationState> {
           });
         },
         destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: "Home",
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.queue_music_outlined),
-            selectedIcon: Icon(Icons.queue_music),
-            label: "Playlists",
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.album_outlined),
-            selectedIcon: Icon(Icons.album),
-            label: "Albums",
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: "Settings",
-          ),
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: "Home"),
+          NavigationDestination(icon: Icon(Icons.queue_music_outlined), selectedIcon: Icon(Icons.queue_music), label: "Playlists"),
+          NavigationDestination(icon: Icon(Icons.album_outlined), selectedIcon: Icon(Icons.album), label: "Albums"),
+          NavigationDestination(icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: "Settings"),
         ],
       ),
       body: pages[currentPageIndex],

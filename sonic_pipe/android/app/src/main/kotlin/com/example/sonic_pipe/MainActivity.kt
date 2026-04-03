@@ -1,5 +1,7 @@
 package com.example.sonic_pipe
 
+import android.os.Build // Añadido
+import android.view.WindowManager // Añadido
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -7,6 +9,19 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.sonicpipe/exoplayer"
     private var sonicPlayer: SonicPlayer? = null
+
+    // --- BLOQUE AÑADIDO PARA FLUIDEZ ---
+    override fun onPostResume() {
+        super.onPostResume()
+        // Forzamos el modo de pantalla con mayor tasa de refresco (90Hz/120Hz)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val window = activity.window
+            val params = window.attributes
+            params.preferredDisplayModeId = 0 // 0 le dice al sistema que use el máximo disponible
+            window.attributes = params
+        }
+    }
+    // -----------------------------------
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
