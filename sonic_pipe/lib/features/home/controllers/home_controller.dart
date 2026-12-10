@@ -1,25 +1,22 @@
 import 'package:flutter/material.dart';
-
 import '../../../data/datasources/remote/subsonic_client.dart';
 import '../../../data/datasources/remote/navidrome_api.dart';
 import '../../../data/datasources/remote/navidrome_native_client.dart';
 import '../../../data/models/music.dart';
 
 class HomeController extends ChangeNotifier {
-  // Estado de la UI
   bool isLoading = true;
   String? errorMessage;
 
-  // Listas de datos fuertemente tipadas
   List<Song> allSongs = [];
-  List<Playlist> userPlaylists = []; // <--- Ahora usa el modelo Playlist
-  List<Song> madeForYou = [];
+  List<Playlist> userPlaylists = [];
   List<Song> newlyAdded = [];
   List<Song> mostPlayed = [];
-  List<Song> exploreLibrary = [];
   List<Song> recentlyPlayed = [];
-  List<Song> recentlyReleased = [];
   List<Song> discover = [];
+
+  // Listas adicionales para completar "Los Generales" según el XSD
+  List<Song> madeForYou = [];
 
   late final NavidromeApi _api;
 
@@ -45,7 +42,6 @@ class HomeController extends ChangeNotifier {
     );
 
     _api = NavidromeApi(subClient, nativeClient);
-
     fetchData();
   }
 
@@ -58,8 +54,9 @@ class HomeController extends ChangeNotifier {
       final results = await Future.wait([
         _api.getRandomSongs(size: 20),
         _api.getRecentlyAddedAlbums(size: 15),
-        _api.getStarredSongs(size: 10),
-        _api.getPlaylists(),                     // Ahora devuelve List<Playlist>
+        // AUMENTADO: De 10 a 50 para que la agrupación por álbumes sea efectiva
+        _api.getStarredSongs(size: 50),
+        _api.getPlaylists(),
         _api.getAlbumListBy('frequent', 15),
         _api.getAlbumListBy('recent', 15),
       ]);
@@ -69,9 +66,10 @@ class HomeController extends ChangeNotifier {
       final recentAlbums = results[1] as List<Album>;
       newlyAdded = _mapAlbumsToSongs(recentAlbums);
 
+      // Canciones favoritas (Starred)
       allSongs = results[2] as List<Song>;
 
-      // Asignación directa y tipada de las playlists (tomamos las primeras 5)
+      // Playlists: Tomamos 7 para el Bento Grid diseñado
       final allPlaylists = results[3] as List<Playlist>;
       userPlaylists = allPlaylists.take(7).toList();
 
@@ -86,11 +84,13 @@ class HomeController extends ChangeNotifier {
     }
   }
 
+  // Mapeo optimizado: Aseguramos que los metadatos ID3 básicos estén presentes
   List<Song> _mapAlbumsToSongs(List<Album> albums) {
     return albums.map((a) => Song(
       id: a.id,
       title: a.name,
       artist: a.artist,
+      album: a.name, // Importante para la consistencia
       duration: 0,
       streamUrl: '',
       coverUrl: a.coverUrl,

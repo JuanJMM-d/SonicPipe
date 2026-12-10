@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'dart:ui'; // Necesario para el BackdropFilter (Blur)
 import '../../../data/models/music.dart';
 import 'dart:math';
 import '../controllers/home_controller.dart';
@@ -128,13 +129,13 @@ class _HomePageState extends State<HomePage> {
                     crossAxisCount: 5,
                     mainAxisSpacing: 8,
                     crossAxisSpacing: 8,
-                    childAspectRatio: 0.82, // Aumentado ligeramente para evitar overflow
+                    childAspectRatio: 0.82,
                   ),
                   delegate: SliverChildBuilderDelegate(
                         (context, index) => MediaCard(
                       imageUrl: _controller.allSongs[index].coverUrl,
-                      title: _controller.allSongs[index].title,
-                      subtitle: _controller.allSongs[index].artist,
+                      title: _controller.allSongs[index].title ?? 'Desconocido',
+                      subtitle: _controller.allSongs[index].artist ?? 'Desconocido',
                       isOffline: _isMockOffline,
                     ),
                     childCount: min(15, _controller.allSongs.length),
@@ -167,7 +168,7 @@ class _HomePageState extends State<HomePage> {
         _buildCompactHeader(title),
         SliverToBoxAdapter(
           child: SizedBox(
-            height: 164, // Aumentado de 160 a 164 para dar margen al texto
+            height: 164,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -177,8 +178,8 @@ class _HomePageState extends State<HomePage> {
                 width: 120,
                 child: MediaCard(
                   imageUrl: items[index].coverUrl,
-                  title: items[index].title,
-                  subtitle: items[index].artist,
+                  title: items[index].title ?? 'Desconocido',
+                  subtitle: items[index].artist ?? 'Desconocido',
                   isOffline: _isMockOffline,
                 ),
               ),
@@ -190,11 +191,20 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildFavoritesList() {
+    final Map<String, List<Song>> groupedFavs = {};
+    for (var song in _controller.allSongs) {
+      final String albumKey = song.album ?? 'Desconocido';
+      if (!groupedFavs.containsKey(albumKey)) {
+        groupedFavs[albumKey] = [];
+      }
+      groupedFavs[albumKey]!.add(song);
+    }
+    final List<List<Song>> folders = groupedFavs.values.toList();
+
     const int rows = 4;
     const int columns = 4;
     const int itemsPerPage = rows * columns;
-    final int totalItems = _controller.allSongs.length;
-    final int pageCount = (totalItems / itemsPerPage).ceil();
+    final int pageCount = (folders.length / itemsPerPage).ceil();
 
     return SliverToBoxAdapter(
       child: LayoutBuilder(
@@ -202,8 +212,6 @@ class _HomePageState extends State<HomePage> {
           final double horizontalPadding = 24.0;
           final double totalGaps = 8.0 * (columns - 1);
           final double tileWidth = (constraints.maxWidth - horizontalPadding - totalGaps) / columns;
-
-          // Ajustado de 0.75 a 0.72 para dar más espacio vertical al texto
           final double tileRatio = 0.72;
           final double tileHeight = tileWidth / tileRatio;
           final double totalHeight = (tileHeight * rows) + (4 * (rows - 1)) + 24;
@@ -218,6 +226,10 @@ class _HomePageState extends State<HomePage> {
                   onPageChanged: (index) => setState(() => _currentFavPage = index),
                   itemCount: pageCount,
                   itemBuilder: (context, pageIndex) {
+                    final int start = pageIndex * itemsPerPage;
+                    final int end = min(start + itemsPerPage, folders.length);
+                    final List<List<Song>> pageItems = folders.sublist(start, end);
+
                     return GridView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       physics: const NeverScrollableScrollPhysics(),
@@ -227,10 +239,9 @@ class _HomePageState extends State<HomePage> {
                         crossAxisSpacing: 8,
                         childAspectRatio: tileRatio,
                       ),
-                      itemCount: min(itemsPerPage, totalItems - (pageIndex * itemsPerPage)),
+                      itemCount: pageItems.length,
                       itemBuilder: (context, index) {
-                        final songIndex = (pageIndex * itemsPerPage) + index;
-                        return _FavoriteMiniCard(song: _controller.allSongs[songIndex]);
+                        return _FavoriteFolderCard(albumSongs: pageItems[index]);
                       },
                     );
                   },
@@ -341,7 +352,7 @@ class _PlaylistsBentoGrid extends StatelessWidget {
                   flex: 2,
                   child: MediaCard(
                     imageUrl: playlists[0].coverUrl,
-                    title: playlists[0].name,
+                    title: playlists[0].name ?? 'Playlist',
                     isOverlay: true,
                     isOffline: isOfflineMode,
                     aspectRatio: 1,
@@ -355,7 +366,7 @@ class _PlaylistsBentoGrid extends StatelessWidget {
                       if (playlists.length > 1)
                         MediaCard(
                           imageUrl: playlists[1].coverUrl,
-                          title: playlists[1].name,
+                          title: playlists[1].name ?? 'Playlist',
                           isOverlay: true,
                           isOffline: isOfflineMode,
                           aspectRatio: 1,
@@ -364,7 +375,7 @@ class _PlaylistsBentoGrid extends StatelessWidget {
                         const SizedBox(height: spacing),
                         MediaCard(
                           imageUrl: playlists[2].coverUrl,
-                          title: playlists[2].name,
+                          title: playlists[2].name ?? 'Playlist',
                           isOverlay: true,
                           isOffline: isOfflineMode,
                           aspectRatio: 1,
@@ -382,7 +393,7 @@ class _PlaylistsBentoGrid extends StatelessWidget {
                   Expanded(
                       child: MediaCard(
                           imageUrl: playlists[3].coverUrl,
-                          title: playlists[3].name,
+                          title: playlists[3].name ?? 'Playlist',
                           isOverlay: true,
                           isOffline: isOfflineMode,
                           aspectRatio: 1
@@ -393,7 +404,7 @@ class _PlaylistsBentoGrid extends StatelessWidget {
                     Expanded(
                         child: MediaCard(
                             imageUrl: playlists[4].coverUrl,
-                            title: playlists[4].name,
+                            title: playlists[4].name ?? 'Playlist',
                             isOverlay: true,
                             isOffline: isOfflineMode,
                             aspectRatio: 1
@@ -405,7 +416,7 @@ class _PlaylistsBentoGrid extends StatelessWidget {
                     Expanded(
                         child: MediaCard(
                             imageUrl: playlists[5].coverUrl,
-                            title: playlists[5].name,
+                            title: playlists[5].name ?? 'Playlist',
                             isOverlay: true,
                             isOffline: isOfflineMode,
                             aspectRatio: 1
@@ -417,7 +428,7 @@ class _PlaylistsBentoGrid extends StatelessWidget {
                     Expanded(
                         child: MediaCard(
                             imageUrl: playlists[6].coverUrl,
-                            title: playlists[6].name,
+                            title: playlists[6].name ?? 'Playlist',
                             isOverlay: true,
                             isOffline: isOfflineMode,
                             aspectRatio: 1
@@ -434,42 +445,192 @@ class _PlaylistsBentoGrid extends StatelessWidget {
   }
 }
 
-class _FavoriteMiniCard extends StatelessWidget {
-  final Song song;
-  const _FavoriteMiniCard({required this.song});
+class _FavoriteFolderCard extends StatelessWidget {
+  final List<Song> albumSongs;
+  const _FavoriteFolderCard({required this.albumSongs});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AspectRatio(
-          aspectRatio: 1,
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(4),
-              color: Theme.of(context).colorScheme.surfaceVariant,
+    final bool isFolder = albumSongs.length > 1;
+
+    return InkWell(
+      onTap: () {
+        if (isFolder) {
+          // CAMBIO: Usamos un panel inferior estilizado en lugar de Dialog
+          _showModernFolder(context);
+        }
+      },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: Stack(
+              children: [
+                Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(4),
+                    color: Theme.of(context).colorScheme.surfaceVariant,
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: OptimizedCoverImage(imageUrl: albumSongs[0].coverUrl, cacheSize: 120),
+                ),
+                if (isFolder)
+                  Positioned(
+                    right: 4, top: 4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.7),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        '${albumSongs.length}',
+                        style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-            clipBehavior: Clip.antiAlias,
-            child: OptimizedCoverImage(imageUrl: song.coverUrl, cacheSize: 120),
           ),
-        ),
-        const SizedBox(height: 3),
-        Flexible(
-          child: Text(
-            song.title,
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            // Ajuste de altura de línea para evitar overflow de pixeles en la base
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              overflow: TextOverflow.ellipsis,
-              height: 1.2,
+          const SizedBox(height: 3),
+          Flexible(
+            child: Text(
+              isFolder ? (albumSongs[0].album ?? 'Álbum Desconocido') : (albumSongs[0].title ?? 'Pista Desconocida'),
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w600,
+                overflow: TextOverflow.ellipsis,
+                height: 1.2,
+              ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  void _showModernFolder(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => _ModernFolderPanel(songs: albumSongs),
+    );
+  }
+}
+
+class _ModernFolderPanel extends StatelessWidget {
+  final List<Song> songs;
+  const _ModernFolderPanel({required this.songs});
+
+  @override
+  Widget build(BuildContext context) {
+    final double screenHeight = MediaQuery.of(context).size.height;
+
+    return BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+      child: Container(
+        height: screenHeight * 0.6, // Ocupa el 60% de la pantalla
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surface.withOpacity(0.85),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
-      ],
+        child: Column(
+          children: [
+            // Indicador de arrastre (Handle)
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 12, bottom: 8),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.withOpacity(0.3),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+
+            // Cabecera: Portada grande y títulos
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  Container(
+                    width: 80,
+                    height: 80,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 10, offset: const Offset(0, 4)),
+                      ],
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: OptimizedCoverImage(imageUrl: songs[0].coverUrl, cacheSize: 160),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          songs[0].album ?? 'Álbum Desconocido',
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        Text(
+                          songs[0].artist ?? 'Artista Desconocido',
+                          style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${songs.length} CANCIONES FAVORITAS',
+                          style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: Theme.of(context).colorScheme.primary, letterSpacing: 1),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const Divider(height: 1, indent: 20, endIndent: 20),
+
+            // Lista de canciones
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                itemCount: songs.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 4),
+                itemBuilder: (context, index) {
+                  return ListTile(
+                    dense: true,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    leading: Text(
+                      '${index + 1}'.padLeft(2, '0'),
+                      style: const TextStyle(fontFamily: 'monospace', color: Colors.grey, fontSize: 12),
+                    ),
+                    title: Text(
+                      songs[index].title ?? 'Sin título',
+                      style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                    ),
+                    trailing: const Icon(Icons.play_arrow_rounded, size: 20),
+                    onTap: () {
+                      Navigator.pop(context);
+                      // Lógica de reproducción
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
